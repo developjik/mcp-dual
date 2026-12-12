@@ -20,7 +20,6 @@ interface ParsedArgs {
 
 const VALUE_FLAGS = new Set([
   "url",
-  "stdio",
   "path",
   "format",
   "out",
@@ -35,6 +34,11 @@ const VALUE_FLAGS = new Set([
   "mode",
   "exclude",
 ]);
+
+function expectsOptionValue(command: string, name: string): boolean {
+  if (name === "stdio") return command === "check";
+  return VALUE_FLAGS.has(name);
+}
 
 function parseArgs(argv: string[]): ParsedArgs {
   const positionals: string[] = [];
@@ -54,7 +58,7 @@ function parseArgs(argv: string[]): ParsedArgs {
         negated.add(rawName.slice(3));
         continue;
       }
-      if (VALUE_FLAGS.has(rawName)) {
+      if (expectsOptionValue(command, rawName)) {
         const value = inlineValue ?? argv[index + 1];
         if (value === undefined || (inlineValue === undefined && value.startsWith("--"))) {
           throw new UsageError(`--${rawName} needs a value`);

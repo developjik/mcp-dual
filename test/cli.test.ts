@@ -13,15 +13,17 @@ interface RunResult {
   stderr: string;
 }
 
-function runCli(args: string[], timeoutMs = 20_000): Promise<RunResult> {
+function runCli(args: string[], timeoutMs = 20_000, input?: string): Promise<RunResult> {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [cli, ...args], { stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(process.execPath, [cli, ...args], { stdio: ["pipe", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
     child.stdout.on("data", (chunk: string) => (stdout += chunk));
     child.stderr.on("data", (chunk: string) => (stderr += chunk));
+    if (input !== undefined) child.stdin.write(input);
+    child.stdin.end();
     const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
     child.on("exit", (code) => {
       clearTimeout(timer);
@@ -68,6 +70,43 @@ describe.skipIf(!existsSync(cli))("CLI", () => {
     expect(result.code).toBe(0);
     expect(result.stdout).toContain("2026-07-28 compatibility report");
     expect(result.stdout).toContain("compatible");
+  });
+
+  it("keeps check --stdio as a command value", async () => {
+    const result = await runCli([
+      "check",
+      "--stdio",
+      `node "${fixture("stdio-modern.mjs")}"`,
+      "--format",
+      "json",
+      "--no-static",
+    ]);
+    expect(result.code).toBe(0);
+    const report = JSON.parse(result.stdout) as { probe: { transport: string; status: string } };
+    expect(report.probe.transport).toBe("stdio");
+    expect(report.probe.status).toBe("compatible");
+  });
+
+  it("treats shim --stdio as a transport flag in either option order", async () => {
+    const server = await startModernServer();
+    servers.push(server);
+    const input = `${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "server/discover" })}\n`;
+    for (const args of [
+      ["shim", "--upstream-http", server.url, "--stdio"],
+      ["shim", "--stdio", "--upstream-http", server.url],
+    ]) {
+      const result = await runCli(args, 20_000, input);
+      expect(result.code).toBe(0);
+      expect(result.stderr).not.toContain("--stdio needs a value");
+      const messages = result.stdout
+        .trim()
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as { id?: number; error?: unknown; result?: { resultType?: string } });
+      const response = messages.find((message) => message.id === 1);
+      expect(response?.error).toBeUndefined();
+      expect(response?.result?.resultType).toBe("complete");
+    }
   });
 
   it("prints a codemod dry-run diff", async () => {
