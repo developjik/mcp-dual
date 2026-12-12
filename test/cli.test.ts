@@ -87,6 +87,17 @@ describe.skipIf(!existsSync(cli))("CLI", () => {
     expect(report.probe.status).toBe("compatible");
   });
 
+  it("keeps check --stdio as a command value when it appears before the command", async () => {
+    const command = `node "${fixture("stdio-modern.mjs")}"`;
+    for (const stdioArg of [["--stdio", command], [`--stdio=${command}`]]) {
+      const result = await runCli([...stdioArg, "check", "--format", "json", "--no-static"]);
+      expect(result.code).toBe(0);
+      const report = JSON.parse(result.stdout) as { probe: { transport: string; status: string } };
+      expect(report.probe.transport).toBe("stdio");
+      expect(report.probe.status).toBe("compatible");
+    }
+  });
+
   it("treats shim --stdio as a transport flag in either option order", async () => {
     const server = await startModernServer();
     servers.push(server);

@@ -40,11 +40,35 @@ function expectsOptionValue(command: string, name: string): boolean {
   return VALUE_FLAGS.has(name);
 }
 
+const COMMANDS = new Set(["check", "shim", "codemod"]);
+
+function inferCommand(argv: string[]): string {
+  let skipNext = false;
+  for (const arg of argv) {
+    if (skipNext) {
+      skipNext = false;
+      continue;
+    }
+    if (arg === "--") break;
+    if (arg.startsWith("--")) {
+      const [rawName, inlineValue] = arg.slice(2).split("=", 2) as [string, string | undefined];
+      if (!rawName.startsWith("no-") && VALUE_FLAGS.has(rawName) && inlineValue === undefined) {
+        skipNext = true;
+      }
+      continue;
+    }
+    if (arg.startsWith("-") && arg.length > 1) continue;
+    if (COMMANDS.has(arg)) return arg;
+  }
+  return "";
+}
+
 function parseArgs(argv: string[]): ParsedArgs {
   const positionals: string[] = [];
   const values = new Map<string, string[]>();
   const flags = new Set<string>();
   const negated = new Set<string>();
+  const inferredCommand = inferCommand(argv);
   let command = "";
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index] as string;
@@ -58,7 +82,7 @@ function parseArgs(argv: string[]): ParsedArgs {
         negated.add(rawName.slice(3));
         continue;
       }
-      if (expectsOptionValue(command, rawName)) {
+      if (expectsOptionValue(command || inferredCommand, rawName)) {
         const value = inlineValue ?? argv[index + 1];
         if (value === undefined || (inlineValue === undefined && value.startsWith("--"))) {
           throw new UsageError(`--${rawName} needs a value`);
