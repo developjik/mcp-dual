@@ -54,6 +54,14 @@ describe("static rules", () => {
     expect(scanFileContent("package.json", "package.json", modern)).toEqual([]);
   });
 
+  it("keeps the repository self-scan clean", () => {
+    const repositoryRoot = fileURLToPath(new URL("../", import.meta.url));
+    const report = scanProject(repositoryRoot);
+
+    expect(report.filesScanned).toBeGreaterThan(0);
+    expect(report.findings, JSON.stringify(report.findings, null, 2)).toEqual([]);
+  });
+
   it("honours ignore-file and ignore-next-line markers", () => {
     const ignoredFile = scanFileContent("x.ts", "x.ts", "// mcp-dual:ignore-file\nconst a = 'Mcp-Session-Id';\n");
     expect(ignoredFile).toEqual([]);

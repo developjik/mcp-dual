@@ -245,6 +245,7 @@ async function runShimCommand(parsed: ParsedArgs): Promise<number> {
   process.stdout.write(
     `mcp-dual shim listening on ${shim.url}\n` +
       `  upstream: ${upstreamHttp ?? upstreamStdio}\n` +
+      // mcp-dual:ignore-next-line
       `  mode: ${mode} (auto detects initialize / Mcp-Session-Id per request)\n` +
       `  point a legacy client at ${shim.url}, or a modern client at ${shim.url}\n`,
   );

@@ -1,0 +1,8 @@
+# Intentional legacy fixtures and test doubles used to verify migration detection.
+test/fixtures/**
+test/helpers/servers.ts
+
+# Tests that embed removed protocol names as expected inputs or outputs.
+test/codemod.test.ts
+test/http.test.ts
+test/shim.test.ts
