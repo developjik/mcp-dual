@@ -1,3 +1,4 @@
+/* mcp-dual:ignore-file */
 /**
  * Version constants for the stateless MCP era.
  *
